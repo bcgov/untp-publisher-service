@@ -4,7 +4,7 @@ Environment-specific Helm values for the [`untp-publisher`](../charts/untp-publi
 
 ```bash
 cd charts/untp-publisher
-helm dependency update
+helm dependency build
 helm upgrade --install untp-publisher-service . \
   -f ../../deploy/<env>/values.yaml \
   -n f890b1-<env>
@@ -12,9 +12,11 @@ helm upgrade --install untp-publisher-service . \
 
 | Overlay | Namespace | Notes |
 |---------|-----------|--------|
-| `deploy/dev/values.yaml` | `f890b1-dev` | Shared with `tests-untp-ri`. Quota: [tests-untp `f890b1-dev-quota.md`](https://github.com/bcgov/tests-untp/blob/charts/deploy/f890b1-dev-quota.md). Image **`dev-0.0.4`** + NRS CRM landing branding. |
-| `deploy/test/values.yaml` | `f890b1-test` | Traction/WebVH **test**. Image **[`v0.1.0`](https://github.com/bcgov/untp-publisher-service/releases/tag/v0.1.0)** (Discovery UI) + NRS CRM landing branding. |
-| `deploy/prod/values.yaml` | `f890b1-prod` | Traction/WebVH **prod**. Image **[`v0.1.0`](https://github.com/bcgov/untp-publisher-service/releases/tag/v0.1.0)** (Discovery UI) + NRS CRM landing branding. |
+| `deploy/dev/values.yaml` | `f890b1-dev` | Shared with `tests-untp-ri`. Quota: [tests-untp `f890b1-dev-quota.md`](https://github.com/bcgov/tests-untp/blob/charts/deploy/f890b1-dev-quota.md). |
+| `deploy/test/values.yaml` | `f890b1-test` | Traction/WebVH **test**. |
+| `deploy/prod/values.yaml` | `f890b1-prod` | Traction/WebVH **prod**. |
+
+All three overlays use image **[`v1.0.0`](https://github.com/bcgov/untp-publisher-service/releases/tag/v1.0.0)** and NRS CRM landing branding.
 
 Use release name **`untp-publisher-service`** (matches `fullnameOverride`, Traction Secret naming, and MongoDB `customUser.existingSecret`). MongoDB Service: `untp-publisher-service-mongodb`.
 
@@ -81,18 +83,91 @@ Witness `did:key` values in the overlays match the former orgbook-publisher char
 
 ### Ingress / TLS
 
-All overlays follow [BC-Wallet-Demo `deploy/showcase/values-dev.yaml`](https://github.com/bcgov/BC-Wallet-Demo/blob/main/deploy/showcase/values-dev.yaml):
+Each Ingress has edge termination and two hosts. `backend.host` is the primary
+host and also sets `PUBLISHER_DOMAIN`; `backend.additionalHosts` adds an Ingress
+rule without changing that origin.
 
-| Env | Host |
-|-----|------|
-| dev | `untp-publisher-api-dev.apps.gold.devops.gov.bc.ca` |
-| test | `untp-publisher-api-test.apps.gold.devops.gov.bc.ca` |
-| prod | `untp-publisher-api.apps.gold.devops.gov.bc.ca` |
+| Namespace | Primary host | Additional host | Custom TLS host |
+|-----------|--------------|-----------------|-----------------|
+| `f890b1-dev` | `untp-publisher-api-dev.apps.gold.devops.gov.bc.ca` | `publisher-dev.nrs.gov.bc.ca` | `publisher-dev.nrs.gov.bc.ca` |
+| `f890b1-test` | `untp-publisher-api-test.apps.gold.devops.gov.bc.ca` | `publisher-test.nrs.gov.bc.ca` | `publisher-test.nrs.gov.bc.ca` |
+| `f890b1-prod` | `publisher.nrs.gov.bc.ca` | `untp-publisher-api.apps.gold.devops.gov.bc.ca` | `publisher.nrs.gov.bc.ca` |
 
-- Annotation: `route.openshift.io/termination: edge` (router terminates HTTPS)
-- **No** `ingress.tls` block and **no** custom cert Secret
+Each namespace has a pre-provisioned `kubernetes.io/tls` Secret named
+`untp-publisher-service-tls`. Only the vanity host belongs in `ingress.tls`:
+the Gold host must remain outside that list so its Route uses the cluster's
+default wildcard certificate. The OpenShift Ingress controller owns the
+generated Routes; do not directly edit their certificates.
 
 Traction tenant proxies remain on **Silver** even though the publisher Route is on Gold.
+
+#### Certificate snapshot and ownership
+
+As observed **2026-12-10**, the three Secrets were created on 2026-09-25.
+Each leaf certificate has a CN and DNS SAN matching its vanity host above,
+issuer `Entrust OV TLS Issuing RSA CA 2`, and validity from
+2026-09-22 00:00:00 UTC through **2027-04-08 23:59:59 UTC**. This is a
+snapshot, not a renewal schedule; check the current certificate and expiry.
+The responsible renewal team, request process, and any automated renewal are
+not verified. Confirm ownership and lead time with the service and platform
+operators before expiry; do not assume automation.
+
+#### Renew or replace a vanity certificate
+
+1. Coordinate a change window and obtain an approved replacement for the
+   exact vanity hostname, its private key, and the required intermediate
+   chain. Use restricted files on a trusted workstation and the approved
+   secret-handling and backup process; never commit PEM files, print keys, or
+   put them in tickets or shell history. Keep a securely stored, authorized
+   rollback copy of the previous certificate and key. Confirm the namespace
+   and Secret in the table before making changes.
+2. Verify the leaf's dates and SAN (`openssl x509 -in leaf.pem -noout -dates
+   -ext subjectAltName`), and verify its chain and hostname against the
+   appropriate trusted CA bundle:
+
+   ```bash
+   openssl verify -CAfile trusted-roots.pem -untrusted intermediates.pem \
+     -verify_hostname "$HOST" leaf.pem
+   ```
+
+   Verify that the private key matches the leaf: compare the output hashes of
+   `openssl x509 -in leaf.pem -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256`
+   and `openssl pkey -in key.pem -pubout -outform DER | openssl dgst -sha256`.
+   They must match. Prepare `fullchain.pem` with the leaf first followed by
+   required intermediates, not the root; ensure the key is usable without an
+   interactive passphrase by the TLS Secret.
+3. Replace both keys in the **existing** Secret in one operation (set `NS` and
+   `HOST` from the table; use protected paths for the files):
+
+   ```bash
+   oc set data secret/untp-publisher-service-tls -n "$NS" \
+     --from-file=tls.crt=fullchain.pem --from-file=tls.key=key.pem
+   ```
+
+   Do not use Helm to store certificate material in values. Do not change
+   `ingress.tls` to include the Gold host.
+4. Allow the Ingress controller to reconcile. Check the Ingress and generated
+   Routes in that namespace without printing their TLS fields:
+
+   ```bash
+   oc get ingress untp-publisher-service -n "$NS"
+   oc get routes -n "$NS" -o custom-columns=NAME:.metadata.name,HOST:.spec.host
+   curl --fail --silent --show-error "https://$HOST/server/status"
+   openssl s_client -connect "$HOST:443" -servername "$HOST" \
+     -verify_hostname "$HOST" -verify_return_error </dev/null
+   ```
+
+   Check the served leaf's SAN, expiry and fingerprint against the
+   replacement, and confirm the chain verifies. Also check the corresponding
+   Gold host with TLS hostname verification and `/server/status`; it must still
+   serve a valid cluster wildcard certificate. If propagation is delayed,
+   inspect Ingress/Route events and admission status without printing Secret
+   or Route TLS data. Escalate through the confirmed platform process.
+5. Monitor expiry and HTTPS health for both hosts after the change. If
+   verification fails, restore **both** previous files together using the same
+   `oc set data` command and repeat the checks. Helm rollback alone does not
+   restore this externally managed Secret. Remove temporary key files using
+   the organization's secure handling procedure.
 
 ## Notes
 

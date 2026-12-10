@@ -1,6 +1,6 @@
 # untp-publisher
 
-![Version: 0.1.2](https://img.shields.io/badge/Version-0.1.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 0.1.3](https://img.shields.io/badge/Version-0.1.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.0.0](https://img.shields.io/badge/AppVersion-1.0.0-informational?style=flat-square)
 
 Helm chart for the [UNTP Publisher](https://github.com/bcgov/untp-publisher-service) — credential type registration, issuance via Traction, optional read-only entity lookup, and optional bundled MongoDB.
 
@@ -34,11 +34,12 @@ Helm chart for the [UNTP Publisher](https://github.com/bcgov/untp-publisher-serv
 | backend.traction.existingSecret | string | `""` | Pre-created Traction Secret. When empty, Helm manages `{fullname}-traction`. When set, Helm does not create the Secret. |
 | backend.traction.secretKeys.apiKey | string | `"traction_api_key"` | Secret key for the Traction API key |
 | backend.traction.secretKeys.tenantId | string | `"traction_tenant_id"` | Secret key for the Traction tenant ID |
-| backend.host | string | `""` | Backend hostname used for the Ingress rule and `PUBLISHER_DOMAIN` env var |
+| backend.additionalHosts | list | `[]` | Additional Ingress hosts; include only hosts using a custom certificate in `ingress.tls`. |
+| backend.host | string | `""` | Backend hostname used for the primary Ingress rule and `PUBLISHER_DOMAIN` env var |
 | backend.image.pullPolicy | string | `"IfNotPresent"` | Backend image pull policy |
 | backend.image.pullSecrets | list | `[]` | Backend image pull secrets |
 | backend.image.repository | string | `"ghcr.io/bcgov/untp-publisher-service"` | Backend image repository |
-| backend.image.tag | string | `"v0.1.0"` | Backend image tag |
+| backend.image.tag | string | `"v1.0.0"` | Backend image tag |
 | backend.networkPolicy.ingress.podSelector | object | `{}` | Pod selector labels for the backend ingress network policy |
 | backend.podAnnotations | object | `{}` | Annotations for backend pods |
 | backend.podSecurityContext | object | `{}` | Security context for backend pods |
