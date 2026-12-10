@@ -30,10 +30,10 @@ backend:
     tag: v1.0.0
     pullPolicy: Always
   # Hostname only (sets Ingress rule + pod PUBLISHER_DOMAIN).
-  # Public origin: https://untp-publisher-api-test.apps.gold.devops.gov.bc.ca
-  host: untp-publisher-api-test.apps.gold.devops.gov.bc.ca
+  # Public origin: https://publisher-test.nrs.gov.bc.ca
+  host: publisher-test.nrs.gov.bc.ca
   additionalHosts:
-    - publisher-test.nrs.gov.bc.ca
+    - untp-publisher-api-test.apps.gold.devops.gov.bc.ca
   traction:
     apiUrl: "https://traction-tenant-proxy-test.apps.silver.devops.gov.bc.ca"
     existingSecret: untp-publisher-service-traction-tenant-info

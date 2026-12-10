@@ -89,8 +89,8 @@ rule without changing that origin.
 
 | Namespace | Primary host | Additional host | Custom TLS host |
 |-----------|--------------|-----------------|-----------------|
-| `f890b1-dev` | `untp-publisher-api-dev.apps.gold.devops.gov.bc.ca` | `publisher-dev.nrs.gov.bc.ca` | `publisher-dev.nrs.gov.bc.ca` |
-| `f890b1-test` | `untp-publisher-api-test.apps.gold.devops.gov.bc.ca` | `publisher-test.nrs.gov.bc.ca` | `publisher-test.nrs.gov.bc.ca` |
+| `f890b1-dev` | `publisher-dev.nrs.gov.bc.ca` | `untp-publisher-api-dev.apps.gold.devops.gov.bc.ca` | `publisher-dev.nrs.gov.bc.ca` |
+| `f890b1-test` | `publisher-test.nrs.gov.bc.ca` | `untp-publisher-api-test.apps.gold.devops.gov.bc.ca` | `publisher-test.nrs.gov.bc.ca` |
 | `f890b1-prod` | `publisher.nrs.gov.bc.ca` | `untp-publisher-api.apps.gold.devops.gov.bc.ca` | `publisher.nrs.gov.bc.ca` |
 
 Each namespace has a pre-provisioned `kubernetes.io/tls` Secret named

@@ -11,11 +11,11 @@ ROOT = Path(__file__).resolve().parents[3]
 CHART = ROOT / "charts" / "untp-publisher"
 
 
-def render(*args):
+def render(*args, template="ingress"):
     result = subprocess.run(
         [
             "helm", "template", "untp-publisher-service", str(CHART),
-            "--show-only", "templates/backend/ingress.yaml",
+            "--show-only", f"templates/backend/{template}.yaml",
             *args,
         ],
         check=True,
@@ -46,17 +46,25 @@ class IngressTests(unittest.TestCase):
             self.assertEqual(service, {"name": "untp-publisher-service", "port": {"number": 8000}})
 
     def test_environment_tls_only_covers_vanity_host(self):
-        for env in ("dev", "test", "prod"):
+        expected = {
+            "dev": ("publisher-dev.nrs.gov.bc.ca", "untp-publisher-api-dev.apps.gold.devops.gov.bc.ca"),
+            "test": ("publisher-test.nrs.gov.bc.ca", "untp-publisher-api-test.apps.gold.devops.gov.bc.ca"),
+            "prod": ("publisher.nrs.gov.bc.ca", "untp-publisher-api.apps.gold.devops.gov.bc.ca"),
+        }
+        for env, (vanity, gold) in expected.items():
             with self.subTest(env=env):
-                ingress = render("-f", str(ROOT / "deploy" / env / "values.yaml"))
+                values = str(ROOT / "deploy" / env / "values.yaml")
+                ingress = render("-f", values)
                 hosts = [rule["host"] for rule in ingress["spec"]["rules"]]
-                gold = [host for host in hosts if host.endswith(".apps.gold.devops.gov.bc.ca")]
-                vanity = [host for host in hosts if host.endswith(".nrs.gov.bc.ca")]
-                self.assertEqual((len(gold), len(vanity)), (1, 1))
+                self.assertEqual(hosts, [vanity, gold])
                 self.assertEqual(
                     ingress["spec"]["tls"],
-                    [{"hosts": vanity, "secretName": "untp-publisher-service-tls"}],
+                    [{"hosts": [vanity], "secretName": "untp-publisher-service-tls"}],
                 )
+                deployment = render("-f", values, template="deployment")
+                variables = deployment["spec"]["template"]["spec"]["containers"][0]["env"]
+                domain = next(item["value"] for item in variables if item["name"] == "PUBLISHER_DOMAIN")
+                self.assertEqual(domain, vanity)
 
 
 if __name__ == "__main__":
