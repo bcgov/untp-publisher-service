@@ -1,5 +1,12 @@
 # Upgrade Guide
 
+## Chart 0.1.3 — Additional Ingress hosts
+
+`backend.additionalHosts` adds Ingress rules without changing `backend.host`
+or `PUBLISHER_DOMAIN`. The default image is `v1.0.0`. For the deployed
+OpenShift hosts and external TLS Secret renewal procedure, see
+[`deploy/README.md`](../../deploy/README.md#ingress--tls).
+
 ## Chart 0.1.1 — WebVH values wiring
 
 - Removed unused **`backend.didwebvh`** keys (`serverUrl`, `witnessPublicKeyMultibase`). They never reached the pod.

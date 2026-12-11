@@ -1,19 +1,22 @@
 ## Test overlay — namespace f890b1-test.
-##   cd charts/untp-publisher && helm dependency update
+##   cd charts/untp-publisher && helm dependency build
 ##   helm upgrade --install untp-publisher-service . -f ../../deploy/test/values.yaml -n f890b1-test
 ##
-## Public URL: standard Gold Route host (*.apps.gold.devops.gov.bc.ca).
-## OpenShift edge termination — no ingress.tls / no custom cert Secret.
+## Edge TLS: vanity host uses the pre-created TLS Secret; Gold host uses the cluster wildcard.
+## See deploy/README.md for certificate renewal and verification.
 ##
 ## Pre-create Traction Secret untp-publisher-service-traction-tenant-info
 ## (keys: traction_tenant_id, traction_api_key) — see backend.traction.existingSecret.
 ##
-## Image: https://github.com/bcgov/untp-publisher-service/releases/tag/v0.1.0 (Discovery UI).
+## Image: release v1.0.0.
 
 ingress:
   annotations:
     route.openshift.io/termination: edge
-  # No tls: — router terminates HTTPS.
+  tls:
+    - hosts:
+        - publisher-test.nrs.gov.bc.ca
+      secretName: untp-publisher-service-tls
 
 networkPolicy:
   ingress:
@@ -24,11 +27,13 @@ backend:
   testSuite: false
   image:
     repository: ghcr.io/bcgov/untp-publisher-service
-    tag: v0.1.0
+    tag: v1.0.0
     pullPolicy: Always
   # Hostname only (sets Ingress rule + pod PUBLISHER_DOMAIN).
-  # Public origin: https://untp-publisher-api-test.apps.gold.devops.gov.bc.ca
-  host: untp-publisher-api-test.apps.gold.devops.gov.bc.ca
+  # Public origin: https://publisher-test.nrs.gov.bc.ca
+  host: publisher-test.nrs.gov.bc.ca
+  additionalHosts:
+    - untp-publisher-api-test.apps.gold.devops.gov.bc.ca
   traction:
     apiUrl: "https://traction-tenant-proxy-test.apps.silver.devops.gov.bc.ca"
     existingSecret: untp-publisher-service-traction-tenant-info

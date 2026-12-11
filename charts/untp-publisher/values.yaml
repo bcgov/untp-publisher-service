@@ -21,8 +21,10 @@ networkPolicy:
 
 # -- @default -- See sub-values
 backend:
-  # -- Backend hostname used for the Ingress rule and PUBLISHER_DOMAIN env var
+  # -- Backend hostname used for the primary Ingress rule and PUBLISHER_DOMAIN env var
   host: ""
+  # -- Additional Ingress hosts; include only hosts using a custom certificate in ingress.tls.
+  additionalHosts: []
 
   # -- Minimal app: only /server/status and /test-suite/* (no publisher API).
   # Startup still runs Traction/Mongo provision (main.py); Secret + Mongo must be healthy.
@@ -74,7 +76,7 @@ backend:
     # -- Backend image repository
     repository: ghcr.io/bcgov/untp-publisher-service
     # -- Backend image tag
-    tag: v0.1.0
+    tag: v1.0.0
     # -- Backend image pull policy
     pullPolicy: IfNotPresent
     # -- Backend image pull secrets
