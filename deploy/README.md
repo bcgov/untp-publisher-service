@@ -103,10 +103,9 @@ Traction tenant proxies remain on **Silver** even though the publisher Route is 
 
 #### Certificate snapshot and ownership
 
-As observed **2026-12-10**, the three Secrets were created on 2026-09-25.
-Each leaf certificate has a CN and DNS SAN matching its vanity host above,
-issuer `Entrust OV TLS Issuing RSA CA 2`, and validity from
-2026-09-22 00:00:00 UTC through **2027-04-08 23:59:59 UTC**. This is a
+As observed **2026-12-22**, each leaf certificate has a CN and DNS SAN
+matching its vanity host above, issuer `SwissSign RSA TLS OV ICA 2026 - 1`,
+and expires **2027-06-23** (test, prod) or **2027-07-05** (dev). This is a
 snapshot, not a renewal schedule; check the current certificate and expiry.
 The responsible renewal team, request process, and any automated renewal are
 not verified. Confirm ownership and lead time with the service and platform
@@ -133,8 +132,12 @@ operators before expiry; do not assume automation.
    Verify that the private key matches the leaf: compare the output hashes of
    `openssl x509 -in leaf.pem -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256`
    and `openssl pkey -in key.pem -pubout -outform DER | openssl dgst -sha256`.
-   They must match. Prepare `fullchain.pem` with the leaf first followed by
-   required intermediates, not the root; ensure the key is usable without an
+   They must match. Prepare `fullchain.pem` with the leaf first, then the
+   intermediate, then the cross-signed root "SwissSign RSA TLS Root CA 2022 - 1
+   (Cross Signed By Gold 2)" from https://www.swisssign.com/en/support/ca-prod.html.
+   Do not include the self-signed root: clients that trust it already have
+   their own copy, and the rest won't trust it just because the site sends
+   it. Ensure the key is usable without an
    interactive passphrase by the TLS Secret.
 3. Replace both keys in the **existing** Secret in one operation (set `NS` and
    `HOST` from the table; use protected paths for the files):
